@@ -16,8 +16,17 @@ from __future__ import annotations
 
 import csv
 import math
+import os
+import sys
 from pathlib import Path
 from typing import Any, Callable
+
+
+# This program is intentionally executable directly from the repository root
+# (see its usage example above), including without an editable installation.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import jax
 
@@ -43,7 +52,10 @@ from diffhydro.units import CodeUnits
 GAMMA = 5.0 / 3.0
 N = 32
 DT_FACTOR = (1.0, 0.5, 0.25)
-OUT = Path(__file__).with_name("Images") / "hydrogen_chemistry_validation"
+OUT = Path(os.environ.get(
+    "CHEMISTRY_VALIDATION_OUTPUT",
+    str(Path(__file__).with_name("Images") / "hydrogen_chemistry_validation"),
+))
 SUBDIRS = {
     1: "01_recombination_pure",
     2: "02_photoionization_pure",

@@ -17,6 +17,7 @@ class CodeUnits:
     V_cgs: float
     gamma: float = 5.0 / 3.0
     mu: float = 0.6
+    light_speed_cgs: float = 2.99792458e10
     kB_cgs: float = 1.380649e-16
     mH_cgs: float = 1.6735575e-24
     N_avogadro_cgs: float = 6.02214076e23
@@ -55,6 +56,7 @@ class CodeUnits:
             "energy_density": self.Eden_cgs,
             "temperature": self.Temp_cgs,
             "radiation_flux": self.RadFlux_cgs,
+            "light_speed": self.light_speed_cgs,
         }
         try:
             return scales[dim]
@@ -74,6 +76,9 @@ class CodeUnits:
         L_cgs = _parse_base_scale(code_units_cfg["length"], "length", unit_parser)
         M_cgs = _parse_base_scale(code_units_cfg["mass"], "mass", unit_parser)
         V_cgs = _parse_base_scale(code_units_cfg["velocity"], "velocity", unit_parser)
+        light_speed_cgs = _parse_base_scale(
+            code_units_cfg.get("light_speed", "2.99792458e10 cm/s"), "velocity", unit_parser
+        )
 
         return cls(
             L_cgs=L_cgs,
@@ -81,6 +86,7 @@ class CodeUnits:
             V_cgs=V_cgs,
             gamma=float(thermo_cfg.get("gamma", 5.0 / 3.0)),
             mu=float(thermo_cfg.get("mu", 0.6)),
+            light_speed_cgs=light_speed_cgs,
         )
 
 

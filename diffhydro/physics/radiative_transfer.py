@@ -778,3 +778,12 @@ class StellarRadiationForce:
         sol = sol.at[2].multiply(decay)
         sol = sol.at[3].multiply(decay)
         return sol
+
+
+# Public compatibility surface ------------------------------------------------
+#
+# ``radiative_transfer_fixed`` contains the maintained source-term
+# implementation (combined-state layout, unit-safe HydrogenStateView and the
+# photon-conserving chemistry contract).  Keep this long-standing import path
+# usable, but never silently select the stale class above in new simulations.
+from .radiative_transfer_fixed import StellarRadiationForce as StellarRadiationForce

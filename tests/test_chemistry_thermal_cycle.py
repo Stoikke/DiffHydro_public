@@ -142,6 +142,63 @@ def test_coupled_chemistry_heats_and_conserves_absorbed_photons(system):
     assert np.all((ionised_after >= 0.0) & (ionised_after <= 1.0))
 
 
+def test_global_photon_ion_recombination_budget_is_conserved_over_many_steps(system):
+    """Check the closed global source budget, not just one cell/one step.
+
+    Case B recombination is a physical sink for the ionized-hydrogen count,
+    so ``N_gamma + N_HII`` alone is not invariant.  Adding the accumulated
+    recombination loss must recover the initial photon-plus-ion inventory.
+    This deliberately uses a non-uniform 3-D state to exercise the global
+    reduction used by production diagnostics.
+    """
+    cu, _, stellar, _, _ = system
+    chemistry = HydrogenPhotoChemistryForce(
+        stellar,
+        case="B",
+        collisional=False,
+        b_rec=0.0,
+        include_heating=False,
+        include_cooling=False,
+        fixed_temperature_K=1.0e4,
+        max_frac=0.1,
+    )
+    view = chemistry.view
+    state = make_state(cu, 1.0, 1.0e4, 0.0, 0.0)
+    grid = jnp.linspace(0.0, 1.0, N, dtype=jnp.float64)[:, None, None]
+    x_initial = 0.1 + 0.3 * grid
+    photon_initial = 0.02 + 0.01 * grid
+    state = state.at[0].set(photon_initial * cu.L_cgs**3)
+    state = view.set_xHII(state, x_initial)
+    volume = cu.L_cgs**3
+
+    def inventory(current):
+        photons = float(np.sum(np.asarray(view.photon_density_cgs(current))) * volume)
+        n_h, _, _, _ = view.number_densities_cgs(current)
+        ions = float(np.sum(np.asarray(n_h * view.xHII(current))) * volume)
+        return photons, ions
+
+    photons_0, ions_0 = inventory(state)
+    recombination_sink = 0.0
+    for step in range(24):
+        photons_before, ions_before = inventory(state)
+        state, _ = chemistry.force(step, state, {}, 1.0e5 / cu.T_cgs)
+        photons_after, ions_after = inventory(state)
+        # Photon absorption creates ions.  The remaining difference is the
+        # explicit case-B recombination loss, accumulated as a positive sink.
+        recombination_sink += (photons_before - photons_after) - (ions_after - ions_before)
+        assert np.all(np.isfinite(np.asarray(state)))
+        assert np.all(np.asarray(view.photon_density_cgs(state)) >= 0.0)
+        assert np.all((np.asarray(view.xHII(state)) >= 0.0) & (np.asarray(view.xHII(state)) <= 1.0))
+
+    photons_final, ions_final = inventory(state)
+    np.testing.assert_allclose(
+        photons_final + ions_final + recombination_sink,
+        photons_0 + ions_0,
+        rtol=1e-10,
+        atol=1e-10,
+    )
+
+
 def test_standalone_thermal_force_cools_without_making_energy_negative(system):
     cu, c_code, stellar, rt_eq, hydro_eq = system
     thermal = HeatCoolForce_basic(

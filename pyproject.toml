@@ -56,3 +56,8 @@ python_version = "3.10"
 warn_unused_ignores = true
 strict = true
 packages = ["diffhydro"]
+
+[tool.pytest.ini_options]
+# Examples are executable research scripts, not import-safe unit tests.  In
+# particular the Athena comparison example requires an external output file.
+testpaths = ["tests"]

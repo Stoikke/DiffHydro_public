@@ -17,6 +17,7 @@ class ConvectiveFlux:
                  Recon,
                  positivity=True,
                  dx=1,
+                 state_slice=None,
                  ):
         self.eq_manage = EquationManager
         self.solver = Solver
@@ -26,6 +27,7 @@ class ConvectiveFlux:
         self.positivity_stencil = recon.WENO1()
         # Taille de cellule en unites code : doit etre la meme que hydro(dx=...).
         self.dx_o = dx
+        self.state_slice = state_slice
 
         try:  # 3d
             self.flux_shapes = (
@@ -41,7 +43,7 @@ class ConvectiveFlux:
                 EquationManager.mesh_shape[1]
             )
 
-    def flux(self, sol, ax, params, flux):
+    def _flux_local(self, sol, ax, params, flux):
         eq = self.eq_manage
 
         # cell primitives
@@ -154,6 +156,17 @@ class ConvectiveFlux:
 
         return F
 
+    def flux(self, sol, ax, params, flux):
+        """Return a local flux or embed it into a full combined state."""
+        if self.state_slice is None:
+            return self._flux_local(sol, ax, params, flux)
+        local_state = sol[self.state_slice]
+        local = self._flux_local(local_state, ax, params, jnp.zeros_like(local_state))
+        if local.shape[0] != local_state.shape[0]:
+            padded = jnp.zeros_like(local_state)
+            local = padded.at[:local.shape[0]].set(local)
+        return jnp.zeros_like(sol).at[self.state_slice].set(local)
+
     def timestep(self, sol):
         """
         Multi-D CFL timestep for unsplit FV:
@@ -161,6 +174,7 @@ class ConvectiveFlux:
         with a_d = |v_d| + signal_speed(prims, axis=d)
         """
         eq = self.eq_manage
+        sol = sol if self.state_slice is None else sol[self.state_slice]
         prim = eq.get_primitives_from_conservatives(sol)
 
         # velocities from active block (no hard-coded 1,2,3)
@@ -536,6 +550,7 @@ class ConvectiveFlux_Radiative_transfer:
                 Recon,
                 positivity=True,
                 dx=1,
+                state_slice=None,
                 ):
         self.eq_manage = EquationManager
         self.solver = Solver
@@ -544,6 +559,7 @@ class ConvectiveFlux_Radiative_transfer:
         self.positivity = positivity
         self.positivity_stencil = recon.WENO1()
         self.dx_o = dx
+        self.state_slice = state_slice
 
         try:  # 3d
             self.flux_shapes = (
@@ -766,7 +782,7 @@ class ConvectiveFlux_Radiative_transfer:
     #     ratio_slice=jnp.where(mask_ratio[0:20, 40:60, 50], ratio[0:20, 40:60, 50], 0.0),
     #     ordered=True,
     # )
-    def flux(self, sol, ax, params, flux):
+    def _flux_local(self, sol, ax, params, flux):
         eq = self.eq_manage
         
         # DEBUG: full grid before reconstruction / Riemann
@@ -896,6 +912,17 @@ class ConvectiveFlux_Radiative_transfer:
         self._debug_grid_stats(F, eq, "GRID AFTER RIEMANN", ax)
         # jax.debug.print('min dans flux de E apres{}', jnp.min(primitives[0]))
         return F
+
+    def flux(self, sol, ax, params, flux):
+        """Return a local flux or embed it into a full combined state."""
+        if self.state_slice is None:
+            return self._flux_local(sol, ax, params, flux)
+        local_state = sol[self.state_slice]
+        local = self._flux_local(local_state, ax, params, jnp.zeros_like(local_state))
+        if local.shape[0] != local_state.shape[0]:
+            padded = jnp.zeros_like(local_state)
+            local = padded.at[:local.shape[0]].set(local)
+        return jnp.zeros_like(sol).at[self.state_slice].set(local)
 
     def timestep(self, sol):  # new by the chat not bad
         """

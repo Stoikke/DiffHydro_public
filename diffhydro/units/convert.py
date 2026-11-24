@@ -10,12 +10,20 @@ from .field_dims import FIELD_DIMS
 from .registry import Quantity, UnitParser
 
 
+def _parser_dimension(dim: str) -> str:
+    """Map code-scale aliases to the physical dimensions known by UnitParser."""
+    return {
+        "light_speed": "velocity",
+        "radiation_energy_density": "energy_density",
+    }.get(dim, dim)
+
+
 def to_code(value: Any, dim: str, cu: CodeUnits, parser: UnitParser | None = None) -> Any:
     unit_parser = parser or UnitParser()
     if isinstance(value, str):
         if value.strip().lower().startswith("code:"):
             return float(value.split(":", 1)[1].strip())
-        parsed = unit_parser.parse(value, expected_dim=dim)
+        parsed = unit_parser.parse(value, expected_dim=_parser_dimension(dim))
         return parsed.cgs_value / cu.scale(dim)
 
     # jnp.asarray is a no-op on already-traced JAX arrays (safe under jit /
@@ -37,10 +45,32 @@ def from_code(
         unit = out_unit.split(":", 1)[1].strip() or "code"
         return Quantity(value=arr, unit=unit, dimension=dim)
 
-    unit_factor = unit_parser.unit_factor_to_cgs(out_unit, expected_dim=dim)
+    unit_factor = unit_parser.unit_factor_to_cgs(out_unit, expected_dim=_parser_dimension(dim))
     cgs_value = arr * cu.scale(dim)
     out = cgs_value / unit_factor
     return Quantity(value=out, unit=out_unit, dimension=dim)
+
+
+def format_quantity(
+    value: Any,
+    dim: str,
+    cu: CodeUnits,
+    out_unit: str | None = None,
+    parser: UnitParser | None = None,
+) -> str:
+    """Format a code-unit scalar or array for a human-facing diagnostic.
+
+    ``radiation_energy_density`` is a display alias for the existing
+    ``energy_density`` scale.  The conversion itself stays centralized in
+    :func:`from_code`, so formatted values cannot use a different unit scale
+    from machine-readable outputs.
+    """
+    aliases = {"radiation_energy_density": "energy_density"}
+    dimension = aliases.get(dim, dim)
+    unit_parser = parser or UnitParser()
+    unit = out_unit or unit_parser.default_cgs_unit(dimension)
+    quantity = from_code(value, dimension, cu, out_unit=unit, parser=unit_parser)
+    return f"{quantity.value} {quantity.unit}"
 
 
 def to_code_fields(
@@ -84,10 +114,10 @@ def temperature_from_Prho(p_code: Any, rho_code: Any, cu: CodeUnits) -> Any:
     """T [K] from pressure and density given in code units. Safe under jit."""
     p_arr = jnp.asarray(p_code)
     rho_arr = jnp.asarray(rho_code)
-    p_cgs = p_arr * cu.P_cgs
-    rho_cgs = rho_arr * cu.rho_cgs
-    T_k = p_cgs * cu.mu * cu.mH_cgs / (rho_cgs * cu.kB_cgs)
-    return T_k
+    # Work entirely with code-scaled quantities.  The algebra is equivalent
+    # to the cgs expression but avoids overflowing/underflowing intermediate
+    # pressure and density values in float32 configurations.
+    return (p_arr / rho_arr) * cu.Temp_cgs
 
 
 def temperature_code_from_Prho(p_code: Any, rho_code: Any, cu: CodeUnits) -> Any:
@@ -117,6 +147,4 @@ def pressure_from_Trho(
         T_k = jnp.asarray(T)
 
     rho_arr = jnp.asarray(rho_code)
-    p_cgs = rho_arr * cu.rho_cgs * cu.kB_cgs * T_k / (cu.mu * cu.mH_cgs)
-    p_code = p_cgs / cu.P_cgs
-    return p_code
+    return rho_arr * T_k / cu.Temp_cgs

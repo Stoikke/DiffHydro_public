@@ -20,6 +20,7 @@ def build_unit_metadata(cu: CodeUnits) -> dict[str, Any]:
             "pressure": cu.P_cgs,
             "energy_density": cu.Eden_cgs,
             "temperature": cu.Temp_cgs,
+            "light_speed": cu.light_speed_cgs,
         },
         "thermo": {
             "gamma": cu.gamma,
@@ -41,4 +42,5 @@ def code_units_from_metadata(metadata: Mapping[str, Any]) -> CodeUnits:
         mu=float(thermo.get("mu", 0.6)),
         kB_cgs=float(thermo.get("kB_cgs", 1.380649e-16)),
         mH_cgs=float(thermo.get("mH_cgs", 1.6735575e-24)),
+        light_speed_cgs=float(metadata.get("derived_cgs", {}).get("light_speed", 2.99792458e10)),
     )

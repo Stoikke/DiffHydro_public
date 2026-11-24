@@ -14,9 +14,18 @@ Run with the project GPU interpreter::
 from __future__ import annotations
 
 import csv
+import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
+
+
+# Keep the documented direct invocation working without requiring ``pip
+# install -e .`` first.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import jax
 
@@ -41,14 +50,16 @@ from diffhydro.physics.radiative_transfer_fixed import StellarRadiationForce
 from diffhydro.units import CodeUnits
 
 
-SIZE = 24
-DT_CODE = 1.0e-3
-STEPS = 600
-FRAME_EVERY = 5
+SIZE = int(os.environ.get("RHD_SIZE", "24"))
+DT_CODE = float(os.environ.get("RHD_DT_CODE", "1.0e-3"))
+STEPS = int(os.environ.get("RHD_STEPS", "600"))
+FRAME_EVERY = int(os.environ.get("RHD_FRAME_EVERY", "5"))
+WRITE_FRAMES = os.environ.get("RHD_WRITE_FRAMES", "1") == "1"
+WRITE_GIFS = os.environ.get("RHD_WRITE_GIFS", "1") == "1"
 EXPLOSION_ENERGY_ERG = 1.0e41
 PHOTON_PACKET_ENERGY_FRACTION = 0.1
 MEAN_PHOTON_ENERGY_EV = 20.0
-ROOT = Path(__file__).with_name("Images") / "supernova_full_physics"
+ROOT = Path(os.environ.get("RHD_OUTPUT_DIR", str(Path(__file__).with_name("Images") / "supernova_full_physics")))
 SNAPSHOTS = ROOT / "snapshots"
 FIELDS = ("rho", "temperature", "pressure", "vx", "vy", "vz",
           "E_gamma", "F_gamma", "x_HII", "heating", "cooling")
@@ -223,6 +234,11 @@ def make_gifs() -> None:
 
 def main() -> None:
     if ROOT.exists():
+        if os.environ.get("RHD_OVERWRITE", "0") != "1":
+            raise FileExistsError(
+                f"Refusing to overwrite existing output directory {ROOT}. "
+                "Choose a new RHD_OUTPUT_DIR or set RHD_OVERWRITE=1."
+            )
         shutil.rmtree(ROOT)
     ROOT.mkdir(parents=True)
     cu, rt_eq, hydro_eq, rt_flux, hydro_flux, stellar, chemistry = build()
@@ -245,7 +261,7 @@ def main() -> None:
         state, _ = simulation._hydrostep(step, (state, params), DT_CODE)
         host_state = np.asarray(state)
         fields = diagnostics(host_state, view, chemistry)
-        if step % FRAME_EVERY == 0 or step == STEPS - 1:
+        if WRITE_FRAMES and (step % FRAME_EVERY == 0 or step == STEPS - 1):
             save_frame(fields, step, (step + 1) * DT_CODE)
         rows.append({
             "step": step, "time_code": (step + 1) * DT_CODE,
@@ -265,7 +281,8 @@ def main() -> None:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    make_gifs()
+    if WRITE_GIFS:
+        make_gifs()
     np.savez(ROOT / "final_state.npz", state=np.asarray(state))
     print(f"Saved full-physics diagnostic to {ROOT}")
     print(f"GIF fields: {', '.join(FIELDS)}")

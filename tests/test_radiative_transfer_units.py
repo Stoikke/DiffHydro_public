@@ -258,8 +258,10 @@ def test_rt_inject_momentum_x_3d(rt, eq):
     offsets = jnp.arange(-2, 3, dtype=jnp.int32)
     sigma = 1.5
 
-    sol_after = rt._inject_momentum_x_3d(sol, x0, y0, z0, source, offsets, sigma)
+    weights3, sol_after = rt._inject_momentum_x_3d(sol, x0, y0, z0, source, offsets, sigma)
 
+    assert jnp.all(jnp.isfinite(weights3))
+    assert np.isclose(float(jnp.sum(weights3)), 1.0, rtol=1e-12, atol=1e-12)
     assert jnp.all(jnp.isfinite(sol_after))
     assert np.isclose(float(jnp.sum(sol_after[2])), 0.0, atol=1e-30)
     assert np.isclose(float(jnp.sum(sol_after[3])), 0.0, atol=1e-30)

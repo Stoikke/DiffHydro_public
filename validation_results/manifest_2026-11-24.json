@@ -1,0 +1,21 @@
+{
+  "chemistry": {
+    "backend": "cpu",
+    "failed": 0,
+    "tests": 9
+  },
+  "gpu": {
+    "status": "NOT_RUN: no CUDA device or driver is available on this host (CUDA_ERROR_NO_DEVICE)"
+  },
+  "label": "2026-11-24",
+  "raw_root": "validation_results/raw/2026-11-24",
+  "rhd": {
+    "backend": "cpu",
+    "non_homogeneous": true,
+    "steps": 16
+  },
+  "stromgren": {
+    "backend": "cpu",
+    "campaigns": 9
+  }
+}

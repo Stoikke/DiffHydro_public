@@ -3,6 +3,12 @@ import os
 import sys
 import pytest
 
+# Unit conversions in astrophysical cgs scales can overflow intermediate
+# float32 values.  The validated RT/chemistry workflows use float64, so make
+# the test process representative before any test module imports JAX.
+import jax
+jax.config.update("jax_enable_x64", True)
+
 def pytest_addoption(parser):
     parser.addoption(
         "--gpu",

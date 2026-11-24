@@ -174,7 +174,11 @@ class StellarRadiationForce:
 
         # Absolute indices into the combined sol tensor. The radiative state
         # keeps only the photon moments; x_HII now belongs to the gas block.
-        self.n_rt_cons = eq.n_cons if eq is not None else 4
+        # Source-only tests and lightweight injection callers may provide an
+        # equation-like object with just light_speed/mesh_shape.  A photon
+        # moment block always has the standard four fields (N, Fx, Fy, Fz),
+        # so do not require the optional n_cons attribute in that case.
+        self.n_rt_cons = getattr(eq, "n_cons", 4) if eq is not None else 4
         self.n_hydro_cons = hydro_eq.n_cons if hydro_eq is not None else 0
 
         if self.n_hydro_cons > 0:

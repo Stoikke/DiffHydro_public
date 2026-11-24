@@ -5,6 +5,7 @@ from .prob_gen.initial_conditions import *
 from .boundary.boundary import *
 from .physics.forcing import *
 from .physics import mhd, cooling, gravity, turbulence
+from .physics.eos_projection import EOSProjectionForce
 
 from .solver.signal_speeds import *
 from .solver.riemann_solver import *
