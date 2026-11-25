@@ -349,9 +349,13 @@ class PLM:
         dqm = qi - qim1
         dqp = qip1 - qi
 
-        r = jnp.where(jnp.abs(dqm) >= self.eps,
-                      dqp / (dqm + jnp.sign(dqm) * self.eps),
-                      0.0)
+        valid_slope = jnp.abs(dqm) >= self.eps
+        denominator = jnp.where(
+            valid_slope,
+            dqm + jnp.sign(dqm) * self.eps,
+            1.0,
+        )
+        r = jnp.where(valid_slope, dqp / denominator, 0.0)
 
         phi = self.limiter_fun(r)
         dq = phi * dqm

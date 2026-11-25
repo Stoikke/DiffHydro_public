@@ -5,6 +5,14 @@ Les CSV et manifestes au niveau de ce répertoire sont les résultats compacts
 figures de la même campagne sont archivés localement dans `raw/`, ignoré par
 Git pour ne pas alourdir l’historique.
 
+Les campagnes GPU du 24 novembre 2026 disposent de leurs propres résumés
+`*_gpu_2026-11-24.csv` et manifeste. Les champs 3-D et historiques restent
+dans `raw/` (ignoré par Git).
+Le run Sedov `100^3` et ses visualisations sont récapitulés dans
+`sedov_gpu_2026-11-24.csv`. Les lignes `scale_valid=false` sont des archives
+historiques dont `dx` ne correspondait pas au maillage ; seules les lignes
+`scale_valid=true` utilisent `dx=0.01` et le temps caractéristique corrigé.
+
 La commande reproductible est :
 
 ```bash

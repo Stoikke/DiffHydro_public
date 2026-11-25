@@ -263,8 +263,12 @@ class LaxFriedrichs_Radiative_transfer(RiemannSolver):
         fx_L, fy_L, fz_L = (primitives_L[i] for i in self.equation_manager.vel_ids)
         fx_R, fy_R, fz_R = (primitives_R[i] for i in self.equation_manager.vel_ids)
 
-        F_norm_L = jnp.sqrt(fx_L * fx_L + fy_L * fy_L + fz_L * fz_L)
-        F_norm_R = jnp.sqrt(fx_R * fx_R + fy_R * fy_R + fz_R * fz_R)
+        F_norm_L = jnp.sqrt(
+            jnp.maximum(fx_L * fx_L + fy_L * fy_L + fz_L * fz_L, self.eps**2)
+        )
+        F_norm_R = jnp.sqrt(
+            jnp.maximum(fx_R * fx_R + fy_R * fy_R + fz_R * fz_R, self.eps**2)
+        )
  
         f_L = F_norm_L / (self.c * Eg_L)
         f_R = F_norm_R / (self.c * Eg_R)
@@ -951,8 +955,12 @@ class HLL_radiative_transfer_chat(RiemannSolver):
         F_vec_L = jnp.stack([Fx_L, Fy_L, Fz_L], axis=0)
         F_vec_R = jnp.stack([Fx_R, Fy_R, Fz_R], axis=0)
 
-        F_norm_L = jnp.sqrt(jnp.sum(F_vec_L * F_vec_L, axis=0))
-        F_norm_R = jnp.sqrt(jnp.sum(F_vec_R * F_vec_R, axis=0))
+        F_norm_L = jnp.sqrt(
+            jnp.maximum(jnp.sum(F_vec_L * F_vec_L, axis=0), self.eps**2)
+        )
+        F_norm_R = jnp.sqrt(
+            jnp.maximum(jnp.sum(F_vec_R * F_vec_R, axis=0), self.eps**2)
+        )
 
         # 4) Reduced flux f = |F| / (c E)
         f_L = F_norm_L / (self.c * Eg_L_safe)

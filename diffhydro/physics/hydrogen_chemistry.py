@@ -271,10 +271,14 @@ def limit_m1_flux_cone(N, Fx, Fy, Fz, c, f_max=1.0, eps=1e-30):
 
     component_scale = jnp.maximum(jnp.maximum(jnp.abs(Fx), jnp.abs(Fy)), jnp.abs(Fz))
     component_scale_safe = jnp.maximum(component_scale, eps)
-    Fnorm = component_scale * jnp.sqrt(
+    scaled_norm_squared = (
         (Fx / component_scale_safe) ** 2
         + (Fy / component_scale_safe) ** 2
         + (Fz / component_scale_safe) ** 2
+    )
+    scaled_norm_floor = eps / component_scale_safe
+    Fnorm = component_scale * jnp.sqrt(
+        jnp.maximum(scaled_norm_squared, scaled_norm_floor**2)
     )
     # Fmax = f_max * c**2 * jnp.maximum(N**2, 0.0) version avant 
     Fmax = f_max * c * jnp.maximum(N, 0.0) #version chat du 18/08

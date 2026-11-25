@@ -1,0 +1,10 @@
+test_name,status,error_metric,tolerance,pass_fail,notes,backend,raw_artifact
+recombination,PASS,0.009271365581195606,0.05,PASS,"explicit-Euler convergence factors 1, 0.5, 0.25",gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+photoionization,PASS,0.004998283336616209,0.05,PASS,photon reservoir maintained after each local source step,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+photon_ion_conservation,PASS,1.5326115214171067e-09,0.01,PASS,closed homogeneous cell,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+photo_recombination,PASS,1.766496779211045e-09,0.05,PASS,constant uniform photon reservoir,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+collisional_ionization,PASS,0.04739456826471055,0.05,PASS,fixed-temperature beta/alpha equilibrium,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+photoheating,PASS,7.325119683782278e-13,0.05,PASS,threshold-energy subtest gain=0 erg,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+cooling,PASS,3.2929266266590726e-14,0.05,PASS,"neutral, ionized, and hot hydrogen",gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+case_A_case_B,PASS,16037336112513.594,inf,PASS,case A exposes diffuse recombination photons; case B uses on-the-spot closure,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu
+thermoionization_equilibrium,PASS,0.04129534004084013,0.05,PASS,numeric/BDF trajectory; final H/L balance error=1,gpu,validation_results/raw/2026-11-24-gpu/chemistry_gpu

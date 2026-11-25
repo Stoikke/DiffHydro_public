@@ -187,7 +187,7 @@ class EquationManager:
         cons_a = cons[self.active_slice]
         E_gamma = jnp.maximum(cons_a[self.mass_ids], self.eps)
         Fx, Fy, Fz = (cons_a[i] for i in self.vel_ids)
-        F_norm = jnp.sqrt(Fx**2 + Fy**2 + Fz**2)
+        F_norm = jnp.sqrt(jnp.maximum(Fx**2 + Fy**2 + Fz**2, self.eps**2))
         F_limit = f_max * self.light_speed * E_gamma
         scale = jnp.minimum(1.0, F_limit / jnp.maximum(F_norm, self.eps))
         cons_a = cons_a.at[self.vel_ids[0]].set(Fx * scale)
@@ -278,7 +278,9 @@ class EquationManager:
             P : (3, 3, ...)
         """
         E_safe = jnp.maximum(E_gamma, self.eps)
-        F_norm = jnp.sqrt(jnp.sum(F_vec * F_vec, axis=0))
+        F_norm = jnp.sqrt(
+            jnp.maximum(jnp.sum(F_vec * F_vec, axis=0), self.eps**2)
+        )
         fred = F_norm / (self.light_speed * E_safe)
         fred = jnp.clip(fred, 0.0, 1.0 - 1e-12)
 
@@ -460,7 +462,9 @@ class EquationManager:
         return shape: (Nx, Ny, Nz)
         """
         F_over_E = self.get_F_over_E_components_grid(primitives)
-        return jnp.sqrt(jnp.sum(F_over_E * F_over_E, axis=0))
+        return jnp.sqrt(
+            jnp.maximum(jnp.sum(F_over_E * F_over_E, axis=0), self.eps**2)
+        )
 
     def get_reduced_flux_grid(self, primitives: Array) -> Array:
         """

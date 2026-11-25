@@ -1,0 +1,56 @@
+{
+  "label": "2026-11-24-gpu",
+  "environment": {
+    "conda": "jax-gpu",
+    "python": "3.11.14",
+    "jax": "0.9.2",
+    "backend": "gpu",
+    "device": "NVIDIA GeForce RTX 5070",
+    "cuda": "13.0",
+    "xla_preallocate": false
+  },
+  "chemistry": {
+    "backend": "gpu",
+    "failed": 0,
+    "tests": 9
+  },
+  "focused_tests": {
+    "backend": "gpu",
+    "failed": 0,
+    "passed": 43
+  },
+  "rhd": {
+    "backend": "gpu",
+    "non_homogeneous": true,
+    "size": 12,
+    "steps": 16
+  },
+  "sedov": {
+    "backend": "gpu",
+    "grid": [100, 100, 100],
+    "runs": 6,
+    "scale_correction": {
+      "dx": 0.01,
+      "characteristic_time": 6.07202524395256e-06,
+      "legacy_runs_valid_for_physical_time": false
+    },
+    "latest_steps": 22000,
+    "latest_time_fraction": 1.12263,
+    "latest_shell_radius_cells": {
+      "axis": 40.75,
+      "face_diagonal": 40.75,
+      "body_diagonal": 40.75
+    },
+    "latest_radial_shell_cv_2000_directions": 0.00412,
+    "relative_mass_change": 1.942890293094028e-15,
+    "relative_energy_change": 2.6077032086625794e-15
+  },
+  "stromgren": {
+    "backend": "gpu",
+    "campaigns": 2,
+    "variants": ["original", "corrected"]
+  },
+  "multi_group_helium": {
+    "status": "NOT_IMPLEMENTED"
+  }
+}

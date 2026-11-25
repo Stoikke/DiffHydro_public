@@ -1,9 +1,15 @@
-"""End-to-end JAX back-propagation test for the hydro/RT/chemistry model.
+"""End-to-end JAX gradient test for the hydro/RT/chemistry model.
 
-The differentiated parameter is the photon number injected in the central
-cell.  The loss is the final total ionised hydrogen fraction plus the
-remaining photon number, so both chemistry and radiative transport contribute
-to the derivative.
+The differentiated parameter is the Stromgren photon production rate, which
+controls photons emitted during the run; the initial photon field is zero.
+``jax.value_and_grad(loss)`` differentiates the final scalar score through all
+100 simulation steps. This checks sensitivity of the simulation, not recovery
+of an unknown initial photon count from observations.
+
+The score is the unweighted sum of final cell ionisation fractions plus the
+remaining photon number (in cgs units, divided by ``1e50``). The evolution
+includes finite-volume hydro and M1 radiation transport, stellar photon
+injection, and coupled hydrogen chemistry/heating.
 
 Run with::
 
@@ -40,8 +46,9 @@ SIZE = 15
 STEPS = 100
 DT_CODE = 1.0e-3
 PHOTON_REFERENCE = 2.0e50
-PHOTON_BACKGROUND_FRACTION = 1.0e-8
+STROMGREN_RATE_REFERENCE = PHOTON_REFERENCE / (STEPS * DT_CODE)
 FD_RELATIVE_STEP = 1.0e-4
+FD_RELATIVE_TOLERANCE = 1.0e-5
 ROOT = Path(__file__).with_name("Images") / "backpropagation_full_physics"
 
 
@@ -59,7 +66,7 @@ class StateBlockFlux:
         return self.base_flux.timestep(sol[self.state_slice])
 
 
-def build() -> tuple[Any, Any, Any, Any]:
+def build() -> tuple[Any, Any, Any, Any, Any]:
     cu = CodeUnits.from_config(
         {"length": "1.0e16 cm", "mass": "1.6735575e24 g", "velocity": "1.0e8 cm/s"},
         {"gamma": 5.0 / 3.0, "mu": 0.61},
@@ -95,12 +102,8 @@ def build() -> tuple[Any, Any, Any, Any]:
         stellar, case="B", collisional=True, max_frac=0.5,
         include_heating=True, include_cooling=True, mean_photon_energy_eV=20.0,
     )
-    # The source-coupled path is the differentiable benchmark. The full
-    # finite-volume transport path currently contains an M1 norm at F=0 whose
-    # reverse-mode derivative is undefined; it is validated separately by the
-    # supernova diagnostic.
     simulation = dh.hydro(
-        n_super_step=1, fluxes=[],
+        n_super_step=1, fluxes=[hydro_flux, rt_flux],
         forces=[stellar, chemistry], dx=1.0, max_dt=DT_CODE,
         snapshot_every=None, pmesh_shape=(1, 1, 1),
         boundary=dh.OutflowBoundary, periodic_flux_divergence=False,
@@ -108,20 +111,13 @@ def build() -> tuple[Any, Any, Any, Any]:
     return cu, rt_eq, hydro_eq, chemistry, simulation
 
 
-def initial_state(cu: Any, rt_eq: Any, hydro_eq: Any, photon_count: Any) -> jnp.ndarray:
+def initial_state(cu: Any, rt_eq: Any, hydro_eq: Any) -> jnp.ndarray:
     state = jnp.zeros((10, SIZE, SIZE, SIZE), dtype=jnp.float64)
-    center = SIZE // 2
     rho = hchem.MH_CGS / cu.rho_cgs
     state = state.at[4].set(rho)
     state = state.at[8].set(
         hchem.KB_CGS * 1.0e4 / cu.P_cgs / (5.0 / 3.0 - 1.0)
     )
-    background = PHOTON_BACKGROUND_FRACTION * photon_count
-    state = state.at[0].set(background)
-    state = state.at[0, center, center, center].add(photon_count)
-    # A smooth, non-zero seed direction avoids the undefined derivative of
-    # |F| at exactly zero while remaining negligible beside the central packet.
-    state = state.at[1].set(0.1 * rt_eq.light_speed * state[0])
     view = HydrogenStateView(
         cu=cu, gamma=hydro_eq.gamma, idx_N=0, idx_F=(1, 2, 3),
         idx_xHII=9, idx_rho=4, idx_mom=(5, 6, 7), idx_Etot=8,
@@ -130,18 +126,19 @@ def initial_state(cu: Any, rt_eq: Any, hydro_eq: Any, photon_count: Any) -> jnp.
     return view.set_xHII(state, jnp.zeros((SIZE, SIZE, SIZE)))
 
 
-def params() -> dict[str, jnp.ndarray]:
+def params(stromgren_rate: Any) -> dict[str, jnp.ndarray]:
     return {
-        "star_masses": jnp.array([0.0]),
+        "star_masses": jnp.array([1.0]),
         "star_ages": jnp.array([0.0]),
         "star_metallicities": jnp.array([0.02]),
         "star_positions": jnp.array([[SIZE // 2] * 3], dtype=jnp.int32),
+        "stromgren_rate": jnp.asarray(stromgren_rate, dtype=jnp.float64),
     }
 
 
-def evolve(photon_count: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: Any) -> jnp.ndarray:
-    state = initial_state(cu, rt_eq, hydro_eq, photon_count)
-    run_params = params()
+def evolve(stromgren_rate: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: Any) -> jnp.ndarray:
+    state = initial_state(cu, rt_eq, hydro_eq)
+    run_params = params(stromgren_rate)
 
     def body(step: int, current: jnp.ndarray) -> jnp.ndarray:
         next_state, _ = simulation._hydrostep(step, (current, run_params), DT_CODE)
@@ -150,8 +147,9 @@ def evolve(photon_count: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: An
     return jax.lax.fori_loop(0, STEPS, body, state)
 
 
-def loss(photon_count: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: Any) -> jnp.ndarray:
-    state = evolve(photon_count, simulation, cu, rt_eq, hydro_eq)
+def loss(stromgren_rate: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: Any) -> jnp.ndarray:
+    """Return the scalar final-state score differentiated by the benchmark."""
+    state = evolve(stromgren_rate, simulation, cu, rt_eq, hydro_eq)
     view = HydrogenStateView(
         cu=cu, gamma=hydro_eq.gamma, idx_N=0, idx_F=(1, 2, 3),
         idx_xHII=9, idx_rho=4, idx_mom=(5, 6, 7), idx_Etot=8,
@@ -159,10 +157,18 @@ def loss(photon_count: Any, simulation: Any, cu: Any, rt_eq: Any, hydro_eq: Any)
     )
     ionised = jnp.sum(view.xHII(state))
     photons = jnp.sum(view.photon_density_cgs(state)) / 1.0e50
+    # This score checks differentiability; it is not a target-matching loss.
     return ionised + photons
 
 
-def save_outputs(photon_count: float, final_state: np.ndarray, value: float, gradient: float) -> None:
+def save_outputs(
+    stromgren_rate: float,
+    final_state: np.ndarray,
+    value: float,
+    gradient: float,
+    finite_difference: float,
+    relative_error: float,
+) -> None:
     ROOT.mkdir(parents=True, exist_ok=True)
     np.savez(ROOT / "final_state.npz", state=final_state)
     with (ROOT / "summary.txt").open("w", encoding="utf-8") as handle:
@@ -170,18 +176,31 @@ def save_outputs(photon_count: float, final_state: np.ndarray, value: float, gra
         handle.write("Initial conditions:\n")
         handle.write(f"- grid: {SIZE}^3 cells, hydrogen density: 1 cm^-3\n")
         handle.write("- temperature: 1.0e4 K, x_HII: 0 everywhere\n")
-        handle.write(f"- central photon count: {photon_count:.8e}\n")
-        handle.write(f"- diffuse photon background: {PHOTON_BACKGROUND_FRACTION:.1e} of the central count\n")
+        handle.write(f"- Stromgren photon production rate: {stromgren_rate:.8e} photons/code-time\n")
+        handle.write(
+            f"- integrated emitted photons: {stromgren_rate * STEPS * DT_CODE:.8e}\n"
+        )
         handle.write(f"- evolution: {STEPS} steps of dt={DT_CODE:.3e}\n\n")
         handle.write("Expected result:\n")
-        handle.write("- increasing the injected photon count must not decrease the final loss\n")
-        handle.write("- value_and_grad must return a finite, positive gradient\n\n")
+        handle.write("- increasing the photon production rate must not decrease the final loss\n")
+        handle.write(
+            "- value_and_grad must return a finite, positive gradient matching "
+            "central finite differences\n\n"
+        )
         handle.write("Scope note:\n")
-        handle.write("- this differentiable benchmark evolves the production photon/chemistry/thermal source\n")
-        handle.write("- finite-volume M1 transport is exercised by the supernova diagnostic; its zero-flux norm\n")
-        handle.write("  requires a separate smooth-M1 derivative treatment before being included here\n\n")
+        handle.write(
+            "- this benchmark evolves finite-volume hydro and M1 radiation transport, "
+            "stellar photon injection, and coupled hydrogen chemistry with heating/cooling\n"
+        )
+        handle.write(
+            "- it differentiates the complete discrete run with respect to the "
+            "Stromgren photon production rate; it does not certify every "
+            "model/subsystem in the repository\n\n"
+        )
         handle.write(f"Final loss: {value:.12e}\n")
-        handle.write(f"Gradient d(loss)/d(photon_count): {gradient:.12e}\n")
+        handle.write(f"Gradient d(loss)/d(stromgren_rate): {gradient:.12e}\n")
+        handle.write(f"Central finite-difference gradient: {finite_difference:.12e}\n")
+        handle.write(f"Relative gradient error: {relative_error:.12e}\n")
 
     center = SIZE // 2
     view_x = np.clip(
@@ -204,10 +223,11 @@ def save_outputs(photon_count: float, final_state: np.ndarray, value: float, gra
 
 def main() -> None:
     cu, rt_eq, hydro_eq, chemistry, simulation = build()
-    reference = jnp.asarray(PHOTON_REFERENCE, dtype=jnp.float64)
+    reference = jnp.asarray(STROMGREN_RATE_REFERENCE, dtype=jnp.float64)
+    # This is the backpropagation entry point: JAX returns loss(Q) and dloss/dQ.
     value_and_grad = jax.value_and_grad(loss)
     value, gradient = value_and_grad(reference, simulation, cu, rt_eq, hydro_eq)
-    step = PHOTON_REFERENCE * FD_RELATIVE_STEP
+    step = STROMGREN_RATE_REFERENCE * FD_RELATIVE_STEP
     plus = loss(reference + step, simulation, cu, rt_eq, hydro_eq)
     minus = loss(reference - step, simulation, cu, rt_eq, hydro_eq)
     finite_difference = (plus - minus) / (2.0 * step)
@@ -215,17 +235,49 @@ def main() -> None:
     value_f = float(value)
     gradient_f = float(gradient)
     fd_f = float(finite_difference)
-    save_outputs(PHOTON_REFERENCE, np.asarray(final), value_f, gradient_f)
+    relative_error = abs(gradient_f - fd_f) / max(abs(fd_f), 1e-300)
+    checked_values = {
+        "loss": value_f,
+        "jax_gradient": gradient_f,
+        "finite_difference": fd_f,
+        "loss_plus": float(plus),
+        "loss_minus": float(minus),
+        "final_state_finite": bool(np.isfinite(np.asarray(final)).all()),
+    }
+    if not all(np.isfinite(x) for x in list(checked_values.values())[:5]) or not checked_values[
+        "final_state_finite"
+    ]:
+        raise FloatingPointError(
+            f"Back-propagation benchmark produced a non-finite result: {checked_values}"
+        )
+    if gradient_f <= 0.0 or fd_f <= 0.0 or float(plus) <= float(minus):
+        raise AssertionError("Increasing the photon production rate must increase the loss")
+    if relative_error > FD_RELATIVE_TOLERANCE:
+        raise AssertionError(
+            f"JAX gradient disagrees with central finite differences: "
+            f"relative error {relative_error:.3e} > {FD_RELATIVE_TOLERANCE:.3e}"
+        )
+    save_outputs(
+        STROMGREN_RATE_REFERENCE,
+        np.asarray(final),
+        value_f,
+        gradient_f,
+        fd_f,
+        relative_error,
+    )
     with (ROOT / "gradient_check.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["loss", "jax_gradient", "finite_difference", "relative_error"])
         writer.writeheader()
         writer.writerow({
             "loss": value_f, "jax_gradient": gradient_f,
             "finite_difference": fd_f,
-            "relative_error": abs(gradient_f - fd_f) / max(abs(fd_f), 1e-300),
+            "relative_error": relative_error,
         })
     print(f"Saved back-propagation report to {ROOT}")
-    print(f"loss={value_f:.8e}, jax_gradient={gradient_f:.8e}, finite_difference={fd_f:.8e}")
+    print(
+        f"loss={value_f:.8e}, jax_gradient={gradient_f:.8e}, "
+        f"finite_difference={fd_f:.8e}, relative_error={relative_error:.3e}"
+    )
 
 
 if __name__ == "__main__":

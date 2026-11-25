@@ -1,0 +1,11 @@
+metric,minimum,maximum,final,backend,raw_artifact
+time_code,0.001,0.016,0.016,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+rho_min,0.9989637326254484,0.9999955190485035,0.9989637326254484,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+rho_max,1.0000004979667911,1.0001174379874924,1.0001174379874924,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+rho_center,0.9989637326254484,0.9999955190485035,0.9989637326254484,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+speed_max,0.0019796869313213534,0.02901365436675874,0.02901365436675874,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+temperature_max,214767913.54219714,273796232.54750884,214767913.54219714,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+E_gamma_total,248.15731459145923,310.1422064029665,248.15731459145923,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+xHII_max,0.7502271081950777,0.9991197299840829,0.9991197299840829,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+heating_total,3.1911985716699713e-16,4.650913248678314e-16,4.55907493291446e-16,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu
+cooling_total,1.8935702302464685e-19,1.1479914778359293e-18,1.1479914778359293e-18,gpu,validation_results/raw/2026-11-24-gpu/rhd_nonhomogeneous_gpu

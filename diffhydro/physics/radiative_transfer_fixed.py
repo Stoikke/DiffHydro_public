@@ -858,7 +858,8 @@ class StellarRadiationForce:
 
         # ── Emission rate per star : depend UNIQUEMENT de injection_mode ──
         if self.injection_mode == "stromgren":
-            per_star_source = self.get_N_gamma_stromgen_sphere() * dt
+            photon_rate = params.get("stromgren_rate", self.stromgren_rate)
+            per_star_source = self.get_N_gamma_stromgen_sphere(photon_rate) * dt
         elif self.injection_mode == "physical":
             per_star_source = self.get_N_gamma(
                 star_masses, star_ages_old, star_ages_new, star_metallicities, sol
@@ -997,13 +998,14 @@ class StellarRadiationForce:
         cell_volume = self.dx ** (sol.ndim - 1)
         return (star_masses * delta_emission) * self.escape_fraction / cell_volume
 
-    def get_N_gamma_stromgen_sphere(self):
+    def get_N_gamma_stromgen_sphere(self, photon_rate=None):
         # stromgren_rate is a photon RATE (photons per unit code time), while
         # sol[0] is a DENSITY (photons per unit code volume): the rate must be
         # spread over the cell volume dx**ndim, where ndim is the number of
         # spatial axes (len(mesh_shape), same as sol.ndim - 1).
         cell_volume = self.dx ** len(self.mesh_shape)
-        return self.stromgren_rate / cell_volume
+        rate = self.stromgren_rate if photon_rate is None else photon_rate
+        return rate / cell_volume
 
     def molar_mass_to_code(self, M_g_per_mol: float, cu) -> float:
         """Convert a molar mass (g/mol) to code units (code-mass/mol).

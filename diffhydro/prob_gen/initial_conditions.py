@@ -22,7 +22,7 @@ def sedov(
     sol = sol.at[4, half_cells, half_cells, half_cells].set(energy / cell_volume)
 
     rmax = 3.0 * (box_size[0] / 2.0) / 4.0
-    tf = jnp.sqrt((rmax / 1.15) ** 5 / energy)
+    tf = jnp.sqrt((rmax / 1.15) ** 5 * ambient_density / energy)
     return sol, tf
 
 
