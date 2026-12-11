@@ -6,8 +6,8 @@ import jax.numpy as jnp
 from jax import Array
 
 from .signal_speeds import compute_sstar
-from diffhydro.equationmanager_radiative_transf_no_chat import EquationManager as EquationManager_RT
-from diffhydro.physics.radiative_transfer import StellarRadiationForce
+from diffhydro.equationmanager_radiative_transf_no_chat_copy import EquationManager as EquationManager_RT
+from diffhydro.physics.radiative_transfer_fixed import StellarRadiationForce
 
 #adapted from jaxfluids, added more magnetic-solvers, need to reorganize sometime...
 
