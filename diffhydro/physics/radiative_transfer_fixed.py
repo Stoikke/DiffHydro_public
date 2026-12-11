@@ -12,7 +12,7 @@ import jax
 import jax.numpy as jnp
 from ..utils.debug_checks import _check_finite, _check_all_float_variables
 from ..units import CodeUnits, UnitParser, from_code, to_code
-from diffhydro.equationmanager_radiative_transf_no_chat import EquationManager as EquationManager_RT
+from diffhydro.equationmanager_radiative_transf_no_chat_copy import EquationManager as EquationManager_RT
 from diffhydro.units.convert import temperature_code_from_Prho
 from . import hydrogen_chemistry as hchem
 from .hydrogen_chemistry import HydrogenStateView
