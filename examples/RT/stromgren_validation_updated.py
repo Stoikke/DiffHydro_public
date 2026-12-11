@@ -31,7 +31,7 @@ print("Backend:", jax.default_backend())
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-N = int(os.environ.get("N", 35))
+N = int(os.environ.get("N", 99))
 n_H_cgs = 1.0e-3
 T_K = 1.0e4
 Q_phot = 5.0e48
@@ -124,16 +124,25 @@ rt_flux = StateBlockFlux(
     ),
     slice(0, eq_rt.n_cons),
 )
+# hydro_flux = StateBlockFlux(
+#     dh.ConvectiveFlux(
+#         eq_hydro,
+#         dh.LaxFriedrichs(eq_hydro, dh.signal_speed_Rusanov),
+#         dh.PLM(limiter=LIMITER),
+#         dx=dx_code,
+#     ),
+#     slice(eq_rt.n_cons, eq_rt.n_cons + eq_hydro.n_cons),
+# )
+
 hydro_flux = StateBlockFlux(
     dh.ConvectiveFlux(
         eq_hydro,
-        dh.LaxFriedrichs(eq_hydro, dh.signal_speed_Rusanov),
-        dh.PLM(limiter=LIMITER),
+        dh.HLLC(eq_hydro, dh.signal_speed_Rusanov),
+        dh.MUSCL3(limiter="MC"),
         dx=dx_code,
     ),
     slice(eq_rt.n_cons, eq_rt.n_cons + eq_hydro.n_cons),
 )
-
 stellar = StellarRadiationForce(
     dx=dx_code,
     injection_mode="stromgren",

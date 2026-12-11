@@ -1,0 +1,10 @@
+name: jax-gpu
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - fermitools
+  - healpy
+  - mpi4py
+  - ipykernel
+prefix: /home/stoike/miniconda3/envs/jax-gpu
