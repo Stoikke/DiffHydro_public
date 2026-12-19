@@ -81,7 +81,7 @@ gravity_accel_rfft.defvjp(_grav_rfft_fwd, _grav_rfft_bwd)
 
 class FFTSelfGravityForce:
     def __init__(self, equation_manager, G=1.0, subtract_mean=True, eps=1e-20,
-                 cfl_ff=0.5, cfl_acc=0.5, dx=1.0):
+                 cfl_ff=0.5, cfl_acc=0.5, dx=1.0, d=1):
         self.eq = equation_manager
         self.G = float(G)
         self.subtract_mean = bool(subtract_mean)
@@ -89,6 +89,7 @@ class FFTSelfGravityForce:
         self.cfl_ff = float(cfl_ff)
         self.cfl_acc = float(cfl_acc)
         self.dx = float(dx)
+        self.d = float(d)  # spatial dimension (1, 2, or 3)
 
         self.i_rho = self.eq.mass_ids
         self.i_mx, self.i_my, self.i_mz = self.eq.vel_ids
@@ -97,9 +98,9 @@ class FFTSelfGravityForce:
         # ----- Precompute k-grids for rFFT (half-spectrum on last axis) -----
         nx, ny, nz = self.eq.mesh_shape
         # Full-grid spacing doesn't matter if you keep consistent units; 
-        kx = jnp.fft.fftfreq(nx, d=1.0) * (2.0 * jnp.pi)
-        ky = jnp.fft.fftfreq(ny, d=1.0) * (2.0 * jnp.pi)
-        kz_r = jnp.fft.rfftfreq(nz, d=1.0) * (2.0 * jnp.pi)        # half-spectrum last axis
+        kx = jnp.fft.fftfreq(nx, d=self.d) * (2.0 * jnp.pi)
+        ky = jnp.fft.fftfreq(ny, d=self.d) * (2.0 * jnp.pi)
+        kz_r = jnp.fft.rfftfreq(nz, d=self.d) * (2.0 * jnp.pi)        # half-spectrum last axis
 
         kx = kx.astype(jnp.float32)
         ky = ky.astype(jnp.float32)

@@ -240,7 +240,7 @@ def make_hydro(nx, ny=1, box=1.0, gamma=5.0 / 3.0, riemann=None, recon=None, int
     riemann = riemann if riemann is not None else dh.HLLC
     flux = dh.ConvectiveFlux(eq, riemann(equation_manager=eq, signal_speed=dh.signal_speed_Rusanov),
                              recon if recon is not None else dh.MUSCL3(limiter="VANLEER"),
-                             ignore_singleton_axes=True)#ignore_singleton_axes=True
+                             )#ignore_singleton_axes=True
     flux.dx_o = box / nx
     sim = dh.hydro(n_super_step=max_steps, fluxes=[flux], forces=[], max_dt=1.0,
                    use_mol=True, integrator=integrator)
